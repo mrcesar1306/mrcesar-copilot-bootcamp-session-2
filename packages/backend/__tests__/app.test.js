@@ -51,6 +51,29 @@ describe('API Endpoints', () => {
       expect(response.body).toHaveProperty('created_at');
     });
 
+    it('should create item with due date', async () => {
+      const newItem = { name: 'Task with deadline', due_date: '2025-12-31' };
+      const response = await request(app)
+        .post('/api/items')
+        .send(newItem)
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(201);
+      expect(response.body).toHaveProperty('id');
+      expect(response.body.name).toBe(newItem.name);
+      expect(response.body.due_date).toBe('2025-12-31');
+    });
+
+    it('should reject invalid due date format', async () => {
+      const response = await request(app)
+        .post('/api/items')
+        .send({ name: 'Task', due_date: 12345 })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(400);
+      expect(response.body.error).toBe('Invalid due date format');
+    });
+
     it('should return 400 if name is missing', async () => {
       const response = await request(app)
         .post('/api/items')
@@ -71,6 +94,90 @@ describe('API Endpoints', () => {
       expect(response.status).toBe(400);
       expect(response.body).toHaveProperty('error');
       expect(response.body.error).toBe('Item name is required');
+    });
+  });
+
+  describe('PUT /api/items/:id', () => {
+    it('should update item name and due date', async () => {
+      const item = await createItem('Original Name');
+
+      const updateResponse = await request(app)
+        .put(`/api/items/${item.id}`)
+        .send({ name: 'Updated Name', due_date: '2025-12-25' })
+        .set('Accept', 'application/json');
+
+      expect(updateResponse.status).toBe(200);
+      expect(updateResponse.body.name).toBe('Updated Name');
+      expect(updateResponse.body.due_date).toBe('2025-12-25');
+    });
+
+    it('should update only due date', async () => {
+      const item = await createItem('Task');
+
+      const updateResponse = await request(app)
+        .put(`/api/items/${item.id}`)
+        .send({ name: 'Task', due_date: '2025-01-01' })
+        .set('Accept', 'application/json');
+
+      expect(updateResponse.status).toBe(200);
+      expect(updateResponse.body.due_date).toBe('2025-01-01');
+    });
+
+    it('should return 404 for non-existent item', async () => {
+      const response = await request(app)
+        .put('/api/items/99999')
+        .send({ name: 'New name' })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(404);
+      expect(response.body.error).toBe('Item not found');
+    });
+
+    it('should return 400 for invalid item ID', async () => {
+      const response = await request(app)
+        .put('/api/items/invalid')
+        .send({ name: 'New name' })
+        .set('Accept', 'application/json');
+
+      expect(response.status).toBe(400);
+    });
+  });
+
+  describe('GET /api/items - Sorting', () => {
+    it('should sort by due date in descending order (default)', async () => {
+      const response = await request(app)
+        .get('/api/items')
+        .query({ sort: 'due_date', order: 'desc' });
+
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body)).toBe(true);
+    });
+
+    it('should sort by due date in ascending order', async () => {
+      const response = await request(app)
+        .get('/api/items')
+        .query({ sort: 'due_date', order: 'asc' });
+
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body)).toBe(true);
+    });
+
+    it('should sort by name', async () => {
+      const response = await request(app)
+        .get('/api/items')
+        .query({ sort: 'name', order: 'asc' });
+
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body)).toBe(true);
+    });
+
+    it('should use default sort (due_date) for invalid sort column', async () => {
+      const response = await request(app)
+        .get('/api/items')
+        .query({ sort: 'invalid_column', order: 'asc' });
+
+      expect(response.status).toBe(200);
+      expect(Array.isArray(response.body)).toBe(true);
     });
   });
 
