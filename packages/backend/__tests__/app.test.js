@@ -206,4 +206,26 @@ describe('API Endpoints', () => {
       expect(response.body).toHaveProperty('error', 'Valid item ID is required');
     });
   });
+
+  describe('Updated timestamp tracking', () => {
+    it('should update the updated_at timestamp when item is modified', async () => {
+      const item = await createItem('Original Task');
+      const originalUpdatedAt = item.updated_at;
+
+      // Wait 1.1 seconds to ensure timestamp difference (SQLite CURRENT_TIMESTAMP has second precision)
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+
+      // Update the item
+      const updateResponse = await request(app)
+        .put(`/api/items/${item.id}`)
+        .send({ name: 'Modified Task', due_date: '2025-12-31' })
+        .set('Accept', 'application/json');
+
+      expect(updateResponse.status).toBe(200);
+      // updated_at should be different (newer) than the original
+      expect(updateResponse.body.updated_at).toBeDefined();
+      // The updated_at should be different from created_at after modification
+      expect(updateResponse.body.updated_at).not.toBe(originalUpdatedAt);
+    });
+  });
 });
